@@ -1,0 +1,497 @@
+/* ============================================================
+   Native-feel YouTube video grid (Video Edit section)
+   Add videos in index.html: <div class="yt-native" data-yt="VIDEO_ID_OR_URL"></div>
+   Change the card shape for all videos with --card-ratio below.
+   ============================================================ */
+.video-reel {
+  --card-ratio: 9 / 16;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .video-reel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.yt-native {
+  /* padding: 4px; */
+  padding: 6px;
+  border-radius: 24px;
+  background-color: var(--white);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow);
+  transition: transform 0.3s ease;
+}
+
+.video-reel .yt-native:hover {
+  transform: translateY(-3px);
+}
+
+.ytn-frame {
+  position: relative;
+  aspect-ratio: var(--card-ratio, 9 / 16);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #000;
+  /* border: 1px solid var(--black-6); */
+  isolation: isolate;
+}
+
+/* Safari needs a mask to round the corners of a playing YouTube iframe.
+   Only added once a video has started: masks are expensive to repaint. */
+.yt-native.is-started .ytn-frame,
+.yt-native.is-modal .ytn-frame {
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+}
+
+/* Blurred cover fills any space around videos that aren't the card's shape */
+.ytn-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(22px) brightness(0.6) saturate(1.2);
+  transform: scale(1.25);
+  z-index: 0;
+}
+
+/* Area exactly the size of the video */
+.ytn-clip {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  background: #000;
+}
+
+/* YouTube player: larger than the video and scaled down (size set by yt-native.js) */
+.ytn-stage {
+  position: absolute;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+
+.ytn-stage iframe,
+.ytn-stage>div {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.ytn-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.4s ease;
+}
+
+.yt-native.is-revealed .ytn-poster {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Soft shading for the controls */
+.ytn-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.45), transparent 28%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent 18%);
+  transition: opacity 0.3s ease;
+}
+
+.yt-native.is-playing:not(:hover) .ytn-shade {
+  opacity: 0;
+}
+
+/* Click layer */
+.ytn-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ytn-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+  border-radius: 20px;
+}
+
+/* Center play / pause button (also masks YouTube's own small indicator) */
+.ytn-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  /* no backdrop-filter: blurring over the video causes a line artefact in Chrome */
+  background: rgba(16, 16, 16, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.ytn-play svg {
+  width: 20px;
+  height: 20px;
+  transition: opacity 0.2s ease;
+}
+
+.ytn-play .ic-play {
+  margin-left: 3px;
+}
+
+.ytn-play .ic-pause {
+  position: absolute;
+  opacity: 0;
+}
+
+.yt-native:hover .ytn-play {
+  transform: scale(1.06);
+}
+
+.yt-native.is-playing .ytn-play .ic-play {
+  opacity: 0;
+}
+
+.yt-native.is-playing .ytn-play .ic-pause {
+  opacity: 1;
+}
+
+.yt-native.is-playing:not(.is-hint):not(:hover) .ytn-play {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.ytn-spinner {
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* spin only while loading (an always-running animation repaints every card each frame) */
+.yt-native.is-loading .ytn-spinner {
+  animation: ytn-spin 0.8s linear infinite;
+}
+
+.yt-native.is-loading .ytn-play {
+  opacity: 1;
+  transform: none;
+}
+
+.yt-native.is-loading .ytn-play svg {
+  opacity: 0;
+}
+
+.yt-native.is-loading .ytn-spinner {
+  opacity: 1;
+}
+
+@keyframes ytn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Small round glass buttons */
+.ytn-mute,
+.ytn-expand {
+  position: absolute;
+  z-index: 6;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: opacity 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+}
+
+.ytn-mute svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ytn-expand svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ytn-mute:hover,
+.ytn-expand:hover {
+  background: rgba(0, 0, 0, 0.72);
+  transform: scale(1.08);
+}
+
+/* Full-screen button: top right */
+.ytn-expand {
+  top: 15px;
+  right: 15px;
+}
+
+.yt-native.is-playing:not(:hover) .ytn-expand {
+  opacity: 0;
+}
+
+/* Mute button: bottom right, visible once started */
+.ytn-mute {
+  right: 10px;
+  bottom: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ytn-mute .ic-off {
+  display: none;
+}
+
+.yt-native.is-muted .ytn-mute .ic-on {
+  display: none;
+}
+
+.yt-native.is-muted .ytn-mute .ic-off {
+  display: block;
+}
+
+.yt-native.is-started .ytn-mute {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.yt-native.is-playing:not(:hover):not(.is-muted) .ytn-mute {
+  opacity: 0;
+}
+
+@media (hover: none) {
+
+  .yt-native.is-playing .ytn-expand,
+  .yt-native.is-playing .ytn-mute {
+    opacity: 1;
+  }
+}
+
+/* Progress bar */
+.ytn-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  height: 14px;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.ytn-progress-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: height 0.2s ease;
+}
+
+.ytn-progress:hover .ytn-progress-track {
+  height: 5px;
+}
+
+.ytn-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: #fff;
+}
+
+.yt-native.is-started .ytn-progress {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ============================================================
+   Full-screen popup
+   ============================================================ */
+html.ytn-lock,
+html.ytn-lock body {
+  overflow: hidden !important;
+}
+
+.ytn-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
+
+.ytn-modal.is-open {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.ytn-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 6, 6, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.ytn-modal-body {
+  position: relative;
+  transform: scale(0.94);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ytn-modal.is-open .ytn-modal-body {
+  transform: scale(1);
+}
+
+.ytn-modal-player {
+  position: relative;
+}
+
+.yt-native.is-modal {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  border-radius: 18px;
+}
+
+.yt-native.is-modal .ytn-frame {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  border: 0;
+}
+
+.yt-native.is-modal .ytn-hit:focus-visible {
+  border-radius: 18px;
+}
+
+.yt-native.is-modal .ytn-play {
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+}
+
+.yt-native.is-modal .ytn-play svg {
+  width: 26px;
+  height: 26px;
+}
+
+.yt-native.is-modal .ytn-spinner {
+  inset: 14px;
+}
+
+.yt-native.is-modal .ytn-mute {
+  width: 40px;
+  height: 40px;
+  right: 14px;
+  bottom: 20px;
+}
+
+.yt-native.is-modal .ytn-mute svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ytn-modal-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(40, 40, 40, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.ytn-modal-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ytn-modal-close:hover {
+  background: rgba(70, 70, 70, 0.85);
+  transform: rotate(90deg);
+}
+
+@media (max-width: 575px) {
+  .ytn-modal-close {
+    top: 12px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ============================================================
+   Smooth (squircle) corners — shape is drawn by smooth-corners.js
+   0 = normal round corner, 0.6 = iOS style, 1 = maximum smoothness
+   ============================================================ */
+.yt-native {
+  --corner-smoothing: 0.6;
+}
+
+/* The card's white background must not peek out past the smooth shape */
+.yt-native.has-smooth-corners {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.12);
+}

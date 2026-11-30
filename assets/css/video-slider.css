@@ -1,0 +1,162 @@
+/* ============================================================
+   Video Edit slider (center card + peeking neighbours)
+   Markup in index.html:
+     <div class="video-slider">
+       <div class="yt-native" data-yt="VIDEO_ID_OR_URL"></div>
+       ...
+     </div>
+   video-slider.js turns it into a Swiper carousel.
+   Tweak the look with the variables below.
+   ============================================================ */
+.video-slider {
+  --vs-card-width: min(300px, 64%); /* width of the centre card */
+  --vs-gap: 16px;                   /* space between cards */
+  --vs-ease: cubic-bezier(0.22, 0.8, 0.22, 1);
+  --card-ratio: 9 / 16;
+  position: relative;
+}
+
+/* Before JS runs: show the cards in a row so nothing jumps */
+.video-slider:not(.is-ready) {
+  display: flex;
+  gap: var(--vs-gap);
+  overflow: hidden;
+}
+.video-slider:not(.is-ready) > .yt-native { flex: 0 0 var(--vs-card-width); }
+
+.video-slider_swiper {
+  padding: 8px 0 !important;
+  --swiper-wrapper-transition-timing-function: var(--vs-ease);
+  touch-action: pan-y;
+}
+.video-slider_swiper .swiper-wrapper { align-items: center; }
+
+/* ---------- Soft fade on the left & right edges ----------
+   The side cards melt into the background instead of being cut off.
+   --vs-fade = how wide the fade is on each side (bigger = softer). */
+.video-slider { --vs-fade: 18%; }
+.video-slider_swiper,
+.video-slider:not(.is-ready) {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    rgba(0, 0, 0, 0.35) calc(var(--vs-fade) * 0.45),
+    #000 var(--vs-fade),
+    #000 calc(100% - var(--vs-fade)),
+    rgba(0, 0, 0, 0.35) calc(100% - var(--vs-fade) * 0.45),
+    transparent 100%
+  );
+          mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    rgba(0, 0, 0, 0.35) calc(var(--vs-fade) * 0.45),
+    #000 var(--vs-fade),
+    #000 calc(100% - var(--vs-fade)),
+    rgba(0, 0, 0, 0.35) calc(100% - var(--vs-fade) * 0.45),
+    transparent 100%
+  );
+}
+
+.video-slider_slide {
+  width: var(--vs-card-width) !important;
+  height: auto;
+}
+
+/* The card itself is scaled/dimmed by JS while sliding */
+.video-slider_slide .yt-native {
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transition-property: transform, opacity;
+  transition-timing-function: var(--vs-ease);
+}
+
+/* Side cards: just the cover, click to bring to centre */
+.video-slider_slide:not(.swiper-slide-active) { cursor: pointer; }
+.video-slider_slide:not(.swiper-slide-active) .ytn-play,
+.video-slider_slide:not(.swiper-slide-active) .ytn-expand,
+.video-slider_slide:not(.swiper-slide-active) .ytn-mute,
+.video-slider_slide:not(.swiper-slide-active) .ytn-progress {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* No fades on side-card controls: fading them repaints the whole card while dragging */
+.video-slider_slide:not(.swiper-slide-active) .ytn-play,
+.video-slider_slide:not(.swiper-slide-active) .ytn-expand,
+.video-slider_slide:not(.swiper-slide-active) .ytn-mute,
+.video-slider_slide:not(.swiper-slide-active) .ytn-progress,
+.video-slider_slide:not(.swiper-slide-active) .ytn-shade {
+  transition: none !important;
+}
+
+/* ---------- Controls: prev · dots · next ---------- */
+.video-slider_nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 4px;
+  /* own layer: the dot animation then repaints only this small strip */
+  will-change: transform;
+  contain: layout paint;
+}
+.video-slider_btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0f0f0f;
+  background-color: #ffffff;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 0.3s var(--vs-ease), opacity 0.3s ease, color 0.3s ease;
+}
+.video-slider_btn svg { width: 18px; height: 18px; }
+.video-slider_btn:hover { background-color: var(--primary); transform: scale(1.06); }
+.video-slider_btn:active { transform: scale(0.94); }
+.video-slider_btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.video-slider_dots {
+  position: static !important;
+  width: auto !important;
+  transform: none !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.video-slider_dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--black-15);
+  cursor: pointer;
+  transition: width 0.45s var(--vs-ease), background-color 0.3s ease;
+}
+.video-slider_dot:hover { background: var(--black-40); }
+.video-slider_dot.is-active { width: 26px; background: var(--primary); }
+
+@media (max-width: 575px) {
+  /* Phones: the video fills the full width (no side cards peeking in) */
+  .video-slider { --vs-card-width: 100%; --vs-gap: 12px; }
+  /* no side cards on phones, so no edge fade */
+  .video-slider_swiper,
+  .video-slider:not(.is-ready) { -webkit-mask-image: none; mask-image: none; }
+  .video-slider_btn { width: 40px; height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-slider_slide .yt-native { transition-duration: 0s !important; }
+}
+
+/* ---------- Performance helper (whole page) ----------
+   The rotating words in the header ("Hey, I'm ...") animate all the time.
+   Giving them their own layer stops them repainting the whole page every
+   frame, which keeps the sliders smooth. */
+.cd-words-wrapper { will-change: transform; }

@@ -1,0 +1,76 @@
+/* ==========================================================
+   Dot Spotlight Background
+   Vanilla port of Aceternity UI "Hero Highlight":
+   a dot grid that lights up in a circle around the cursor.
+   Change the colours / sizes in the variables below.
+   ========================================================== */
+.dot-spotlight {
+  --dot-size: 1.25px;          /* dot radius */
+  --dot-gap: 16px;             /* grid spacing */
+  --spot-radius: 200px;        /* size of the glow circle */
+  --dot-base: #d4d4d4;         /* light mode: neutral-300 */
+  --dot-glow: #6366f1;         /* indigo-500 */
+
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dark-mode .dot-spotlight {
+  --dot-base: #262626;         /* dark mode: neutral-800 */
+}
+
+.dot-spotlight__base {
+  position: absolute;
+  inset: 0;
+  background-size: var(--dot-gap) var(--dot-gap);
+  background-image: radial-gradient(
+    circle at center,
+    var(--dot-base) var(--dot-size),
+    transparent calc(var(--dot-size) + 0.5px)
+  );
+}
+
+/* Small circle that follows the cursor. dot-spotlight.js moves it with
+   transform, so the page is not repainted on every mouse move. */
+.dot-spotlight__glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--spot-radius) * 2);
+  height: calc(var(--spot-radius) * 2);
+  overflow: hidden;
+  opacity: 0;
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform, opacity;
+  transition: opacity 0.3s ease;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 0%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 0%, transparent 100%);
+}
+
+/* The glowing dots inside the circle (shifted by JS to line up with the grid) */
+.dot-spotlight__glow-dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--spot-radius) * 2 + var(--dot-gap));
+  height: calc(var(--spot-radius) * 2 + var(--dot-gap));
+  background-size: var(--dot-gap) var(--dot-gap);
+  background-image: radial-gradient(
+    circle at center,
+    var(--dot-glow) var(--dot-size),
+    transparent calc(var(--dot-size) + 0.5px)
+  );
+  will-change: transform;
+}
+
+.dot-spotlight.is-active .dot-spotlight__glow {
+  opacity: 1;
+}
+
+/* Touch screens have no cursor: keep the plain dot grid only */
+@media (hover: none) {
+  .dot-spotlight__glow {
+    display: none;
+  }
+}
